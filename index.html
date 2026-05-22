@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>Legal Authority Lab — Florida Legal AI Platform</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;background:#f9fafb;font-family:'Inter','Segoe UI',sans-serif;}
+  #root{height:100%;}
+  ::-webkit-scrollbar{width:3px;}
+  ::-webkit-scrollbar-thumb{background:#e5e7eb;border-radius:2px;}
+  input,button{-webkit-tap-highlight-color:transparent;}
+  @keyframes pulse{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
+  @keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef, useEffect } = React;
+
+// ── CONFIG ────────────────────────────────────────────────────────────────────
+// Replace with your actual Anthropic API key for production
+// For demo: leave empty and chat will show a demo mode message
+const ANTHROPIC_API_KEY = "";
+
+const CREDIT_PACKS = [
+  { id:"starter",  label:"Starter",  credits:100,  price:49,  tag:null,           perCredit:"0.49" },
+  { id:"standard", label:"Standard", credits:300,  price:119, tag:"Most Popular",  perCredit:"0.40" },
+  { id:"pro",      label:"Pro",      credits:750,  price:249, tag:"Best Value",    perCredit:"0.33" },
+  { id:"firm",     label:"Firm",     credits:2000, price:549, tag:"For Teams",     perCredit:"0.27" },
+];
+
+const CREDIT_COSTS = {
+  "Case Profile Build": 5,
+  "Document Draft": 12,
+  "Intake Form Builder": 8,
+  "Legal Research": 10,
+  "Chat Session": 3,
+  "Document Review": 8,
+  "Next Steps Analysis": 4,
+};
+
+const PRACTICES = [
+  { id:"family",     label:"Family Law",       icon:"⚖️",  color:"#FF1F8E", light:"#fff0f6", border:"#fbcfe8", description:"Divorce, custody, support, modifications",
+    subtypes:["Dissolution of Marriage","Paternity","Timesharing / Parenting Plan","Child Support","Alimony / Spousal Support","Post-Decree Modification","Domestic Violence / Injunction","Prenuptial / Postnuptial Agreement","Adoption / Stepparent Adoption","Termination of Parental Rights","Relocation","Name Change"] },
+  { id:"probate",    label:"Probate",           icon:"📜",  color:"#7c3aed", light:"#f5f3ff", border:"#ddd6fe", description:"Estate administration, intestacy, creditor claims",
+    subtypes:["Formal Administration","Summary Administration","Disposition Without Administration","Ancillary Administration","Intestate Estate","Will Contest / Caveat","Creditor Claims","Personal Representative Appointment","Guardianship (Adult)","Trust Administration"] },
+  { id:"estate",     label:"Estate Planning",   icon:"🏛️", color:"#0891b2", light:"#ecfeff", border:"#a5f3fc", description:"Wills, trusts, powers of attorney, directives",
+    subtypes:["Last Will & Testament","Revocable Living Trust","Irrevocable Trust","Durable Power of Attorney","Healthcare Surrogate Designation","Living Will / Advance Directive","Lady Bird Deed","Beneficiary Designations Review","Business Succession Planning","Medicaid / Asset Protection Planning"] },
+  { id:"realestate", label:"Real Estate",       icon:"🏠",  color:"#16a34a", light:"#f0fdf4", border:"#bbf7d0", description:"Closings, title, landlord-tenant, disputes",
+    subtypes:["Residential Purchase / Sale","Commercial Purchase / Sale","Title Examination / Quiet Title","Deed Drafting & Recording","Landlord-Tenant (Eviction)","Landlord-Tenant (Defense)","Mortgage / Foreclosure Defense","Easement / Boundary Dispute","HOA / Condo Association Dispute","1031 Exchange"] },
+  { id:"business",   label:"Business Law",      icon:"💼",  color:"#d97706", light:"#fffbeb", border:"#fde68a", description:"Formation, contracts, disputes, compliance",
+    subtypes:["Business Formation (LLC / Corp / Partnership)","Operating Agreements & Bylaws","Contract Drafting & Review","Business Purchase / Sale","Non-Compete / NDA","Employment Agreements","Business Dispute / Litigation","Dissolution of Business Entity","Franchise Agreement Review","IP (Basic)"] },
+  { id:"civil",      label:"Civil Litigation",  icon:"🏛",  color:"#475569", light:"#f8fafc", border:"#e2e8f0", description:"Disputes, damages, appeals, enforcement",
+    subtypes:["Breach of Contract","Personal Injury","Fraud / Misrepresentation","Collections / Debt","Injunctive Relief","Defamation / Libel","Civil Appeals","Enforcement of Judgment","Small Claims"] },
+];
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function CreditBadge({ credits, onClick }) {
+  const low = credits < 50;
+  return (
+    <button onClick={onClick} style={{display:"flex",alignItems:"center",gap:6,background:low?"#fff7ed":"#f9fafb",border:`1.5px solid ${low?"#fed7aa":"#e5e7eb"}`,borderRadius:20,padding:"5px 12px 5px 8px",cursor:"pointer",fontFamily:"inherit"}}>
+      <div style={{width:20,height:20,borderRadius:"50%",background:low?"linear-gradient(135deg,#f97316,#ef4444)":"linear-gradient(135deg,#FF1F8E,#FF6B00)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,color:"#fff",fontWeight:800}}>⬡</div>
+      <span style={{fontSize:13,fontWeight:700,color:low?"#ea580c":"#111827"}}>{credits}</span>
+      <span style={{fontSize:11,color:"#9ca3af"}}>credits</span>
+      {low && <span style={{fontSize:10,color:"#ea580c",fontWeight:700}}>LOW</span>}
+    </button>
+  );
+}
+
+// ── CREDIT STORE ──────────────────────────────────────────────────────────────
+function CreditStore({ onClose, currentCredits }) {
+  const [selected, setSelected] = useState("standard");
+  const pack = CREDIT_PACKS.find(p => p.id === selected);
+  return (
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",display:"flex",alignItems:"flex-end",justifyContent:"center",zIndex:200}} onClick={e => e.target===e.currentTarget && onClose()}>
+      <div style={{background:"#fff",borderRadius:"20px 20px 0 0",width:"100%",maxWidth:480,padding:"24px 20px 40px",maxHeight:"90vh",overflowY:"auto",animation:"slideUp 0.25s ease"}}>
+        <div style={{width:36,height:4,background:"#e5e7eb",borderRadius:2,margin:"0 auto 20px"}}/>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6}}>
+          <h2 style={{fontSize:20,fontWeight:800,color:"#111827"}}>Buy Credits</h2>
+          <button onClick={onClose} style={{background:"none",border:"none",fontSize:22,color:"#9ca3af",cursor:"pointer"}}>✕</button>
+        </div>
+        <p style={{fontSize:13,color:"#6b7280",marginBottom:20,lineHeight:1.6}}>Credits power every AI action — case builds, document drafts, research, and chat. Buy once, use anytime. No subscription required.</p>
+        <div style={{display:"flex",alignItems:"center",gap:8,background:"#f9fafb",borderRadius:10,padding:"10px 14px",marginBottom:20,border:"1px solid #f3f4f6"}}>
+          <div style={{width:22,height:22,borderRadius:"50%",background:"linear-gradient(135deg,#FF1F8E,#FF6B00)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,color:"#fff"}}>⬡</div>
+          <span style={{fontSize:13,color:"#6b7280"}}>Current balance:</span>
+          <span style={{fontSize:14,fontWeight:700,color:"#111827"}}>{currentCredits} credits</span>
+        </div>
+        <div style={{display:"flex",flexDirection:"column",gap:10,marginBottom:20}}>
+          {CREDIT_PACKS.map(p => (
+            <button key={p.id} onClick={() => setSelected(p.id)} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"14px 16px",borderRadius:12,cursor:"pointer",fontFamily:"inherit",border:selected===p.id?"2px solid #FF1F8E":"1.5px solid #f3f4f6",background:selected===p.id?"#fff0f6":"#fff",transition:"all 0.12s",textAlign:"left"}}>
+              <div style={{display:"flex",alignItems:"center",gap:12}}>
+                <div style={{width:40,height:40,borderRadius:10,background:selected===p.id?"#FF1F8E":"#f3f4f6",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,fontWeight:800,color:selected===p.id?"#fff":"#9ca3af",transition:"all 0.12s"}}>⬡</div>
+                <div>
+                  <div style={{display:"flex",alignItems:"center",gap:8}}>
+                    <span style={{fontSize:15,fontWeight:700,color:"#111827"}}>{p.credits} credits</span>
+                    {p.tag && <span style={{fontSize:10,fontWeight:700,color:"#FF1F8E",background:"#fff0f6",border:"1px solid #fbcfe8",borderRadius:20,padding:"1px 8px"}}>{p.tag}</span>}
+                  </div>
+                  <div style={{fontSize:11.5,color:"#9ca3af",marginTop:1}}>{p.label} · ${p.perCredit} per credit</div>
+                </div>
+              </div>
+              <div style={{textAlign:"right"}}>
+                <div style={{fontSize:18,fontWeight:800,color:"#111827"}}>${p.price}</div>
+                <div style={{fontSize:11,color:"#9ca3af"}}>one-time</div>
+              </div>
+            </button>
+          ))}
+        </div>
+        <div style={{background:"#f9fafb",borderRadius:12,padding:"14px 16px",marginBottom:20}}>
+          <p style={{fontSize:11,fontWeight:700,color:"#9ca3af",letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:10}}>Credit Cost Per Action</p>
+          <div style={{display:"flex",flexDirection:"column",gap:7}}>
+            {Object.entries(CREDIT_COSTS).map(([action,cost]) => (
+              <div key={action} style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+                <span style={{fontSize:13,color:"#374151"}}>{action}</span>
+                <div style={{display:"flex",alignItems:"center",gap:4}}>
+                  <div style={{width:12,height:12,borderRadius:"50%",background:"linear-gradient(135deg,#FF1F8E,#FF6B00)"}}/>
+                  <span style={{fontSize:13,fontWeight:600,color:"#111827"}}>{cost}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <button style={{width:"100%",padding:"15px",background:"linear-gradient(135deg,#FF1F8E,#FF6B00)",border:"none",borderRadius:12,color:"#fff",fontSize:15,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>
+          Purchase {pack.credits} Credits — ${pack.price}
+        </button>
+        <p style={{fontSize:11,color:"#9ca3af",textAlign:"center",marginTop:12}}>Credits never expire · Secure checkout via Stripe</p>
+      </div>
+    </div>
+  );
+}
+
+// ── HOME SCREEN ───────────────────────────────────────────────────────────────
+function HomeScreen({ onSelect, onBuyCredits, credits }) {
+  return (
+    <div style={{overflowY:"auto",padding:"20px 16px 40px",display:"flex",flexDirection:"column",gap:22,animation:"fadeIn 0.3s ease"}}>
+      <div style={{paddingTop:4}}>
+        <div style={{fontSize:11,fontWeight:700,color:"#9ca3af",letterSpacing:"0.1em",textTransform:"uppercase",marginBottom:8}}>Florida · Legal AI Platform</div>
+        <h1 style={{fontSize:26,fontWeight:800,color:"#111827",lineHeight:1.2,marginBottom:10}}>What are we<br/>working on today?</h1>
+        <p style={{fontSize:14,color:"#6b7280",lineHeight:1.65}}>Select a practice area to load your AI assistant, upload client intake documents, or build intake forms from scratch.</p>
+      </div>
+
+      <div onClick={onBuyCredits} style={{display:"flex",alignItems:"center",justifyContent:"space-between",background:"#fff",border:"1.5px solid #f3f4f6",borderRadius:12,padding:"12px 16px",cursor:"pointer",boxShadow:"0 1px 3px rgba(0,0,0,0.04)"}}>
+        <div style={{display:"flex",alignItems:"center",gap:10}}>
+          <div style={{width:36,height:36,borderRadius:10,background:"linear-gradient(135deg,#FF1F8E,#FF6B00)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,color:"#fff",fontWeight:800}}>⬡</div>
+          <div>
+            <div style={{fontSize:13,fontWeight:700,color:"#111827"}}>{credits} credits remaining</div>
+            <div style={{fontSize:11,color:"#9ca3af"}}>Tap to buy more · Never expire</div>
+          </div>
+        </div>
+        <div style={{fontSize:13,fontWeight:600,color:"#FF1F8E",background:"#fff0f6",border:"1px solid #fbcfe8",borderRadius:20,padding:"5px 14px",flexShrink:0}}>Buy Credits</div>
+      </div>
+
+      <div>
+        <p style={{fontSize:11,fontWeight:700,color:"#9ca3af",letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:12}}>Practice Areas — Florida</p>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+          {PRACTICES.map(p => (
+            <button key={p.id} onClick={() => onSelect(p)} style={{background:"#fff",border:`1.5px solid ${p.border}`,borderRadius:14,padding:"16px 13px",cursor:"pointer",textAlign:"left",fontFamily:"inherit",boxShadow:"0 1px 3px rgba(0,0,0,0.04)",transition:"all 0.15s"}}>
+              <div style={{fontSize:22,marginBottom:8}}>{p.icon}</div>
+              <div style={{fontSize:13.5,fontWeight:700,color:"#111827",marginBottom:3}}>{p.label}</div>
+              <div style={{fontSize:11,color:"#9ca3af",lineHeight:1.4}}>{p.description}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div style={{background:"#fff",borderRadius:14,border:"1.5px solid #f3f4f6",padding:"18px",boxShadow:"0 1px 3px rgba(0,0,0,0.04)"}}>
+        <div style={{display:"flex",alignItems:"flex-start",gap:12,marginBottom:14}}>
+          <div style={{width:40,height:40,borderRadius:10,background:"#f8fafc",border:"1.5px solid #e5e7eb",display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,flexShrink:0}}>📋</div>
+          <div>
+            <div style={{fontSize:15,fontWeight:700,color:"#111827",marginBottom:4}}>Don't have intake forms?</div>
+            <div style={{fontSize:13,color:"#6b7280",lineHeight:1.55}}>Build a custom intake form for any practice area — ready to send to clients in minutes.</div>
+          </div>
+        </div>
+        <button style={{width:"100%",padding:"12px 16px",background:"#111827",border:"none",borderRadius:10,color:"#fff",fontSize:13.5,fontWeight:600,cursor:"pointer",fontFamily:"inherit",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+          <span>Click here to build your intake forms</span><span>→</span>
+        </button>
+      </div>
+
+      <div style={{borderRadius:14,padding:"18px",background:"linear-gradient(135deg,#fff0f6 0%,#fff7ed 100%)",border:"1.5px solid #fbcfe8"}}>
+        <div style={{display:"flex",alignItems:"flex-start",gap:12,marginBottom:14}}>
+          <div style={{width:40,height:40,borderRadius:10,background:"rgba(255,255,255,0.7)",border:"1.5px solid #fbcfe8",display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,flexShrink:0}}>🚀</div>
+          <div>
+            <div style={{fontSize:15,fontWeight:700,color:"#111827",marginBottom:4}}>Need help with processes, automation & firm management?</div>
+            <div style={{fontSize:13,color:"#6b7280",lineHeight:1.55}}>Private coaching with a Florida attorney who built a fully remote AI-powered firm from scratch. Systems, workflows, automation — built with you.</div>
+          </div>
+        </div>
+        <button style={{width:"100%",padding:"12px 16px",background:"linear-gradient(135deg,#FF1F8E,#FF6B00)",border:"none",borderRadius:10,color:"#fff",fontSize:13.5,fontWeight:600,cursor:"pointer",fontFamily:"inherit",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+          <span>Click here for private coaching</span><span>→</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── PRACTICE SCREEN ───────────────────────────────────────────────────────────
+function PracticeScreen({ practice, onBack, onUpload, onBuild, credits }) {
+  const [selected, setSelected] = useState(null);
+  return (
+    <div style={{display:"flex",flexDirection:"column",height:"100%",animation:"fadeIn 0.2s ease"}}>
+      <div style={{padding:"14px 16px",borderBottom:"1px solid #f3f4f6",display:"flex",alignItems:"center",gap:12,background:"#fff",flexShrink:0}}>
+        <button onClick={onBack} style={{background:"none",border:"none",fontSize:22,cursor:"pointer",color:"#6b7280",lineHeight:1,padding:"0 4px",flexShrink:0}}>‹</button>
+        <div style={{width:34,height:34,borderRadius:10,background:practice.light,border:`1.5px solid ${practice.border}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,flexShrink:0}}>{practice.icon}</div>
+        <div style={{flex:1}}>
+          <div style={{fontSize:15,fontWeight:700,color:"#111827"}}>{practice.label}</div>
+          <div style={{fontSize:11,color:"#9ca3af"}}>Florida · Select case type</div>
+        </div>
+        <CreditBadge credits={credits} onClick={() => {}}/>
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"18px 16px 28px"}}>
+        <div style={{background:practice.light,border:`1px solid ${practice.border}`,borderRadius:10,padding:"12px 14px",marginBottom:18}}>
+          <p style={{fontSize:13.5,color:"#374151",lineHeight:1.6}}>Refine the case type below. The AI loads the right workflow, checklists, and document templates for your selection.</p>
+        </div>
+        <p style={{fontSize:11,fontWeight:700,color:"#9ca3af",letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:10}}>Case Type</p>
+        <div style={{display:"flex",flexDirection:"column",gap:7,marginBottom:22}}>
+          {practice.subtypes.map(sub => (
+            <button key={sub} onClick={() => setSelected(sub===selected?null:sub)} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"13px 15px",fontFamily:"inherit",textAlign:"left",border:selected===sub?`1.5px solid ${practice.color}`:"1.5px solid #f3f4f6",background:selected===sub?practice.light:"#fff",borderRadius:10,cursor:"pointer",transition:"all 0.12s"}}>
+              <span style={{fontSize:14,fontWeight:selected===sub?600:400,color:selected===sub?practice.color:"#374151"}}>{sub}</span>
+              {selected===sub ? <span style={{fontSize:16,color:practice.color,flexShrink:0}}>✓</span> : <span style={{fontSize:16,color:"#e5e7eb",flexShrink:0}}>›</span>}
+            </button>
+          ))}
+        </div>
+        <div style={{display:"flex",flexDirection:"column",gap:10}}>
+          <button onClick={() => selected && onUpload(practice, selected)} disabled={!selected} style={{width:"100%",padding:"14px 18px",background:selected?`linear-gradient(135deg,${practice.color},#FF6B00)`:"#f3f4f6",border:"none",borderRadius:12,color:selected?"#fff":"#9ca3af",fontSize:14,fontWeight:600,cursor:selected?"pointer":"not-allowed",fontFamily:"inherit",transition:"all 0.15s",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+            <span>{selected?`Upload intake — "${selected}"`:"Select a case type above"}</span>
+            {selected && <div style={{display:"flex",alignItems:"center",gap:5,flexShrink:0}}><div style={{width:14,height:14,borderRadius:"50%",background:"rgba(255,255,255,0.4)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:7,color:"#fff",fontWeight:800}}>⬡</div><span style={{fontSize:12,color:"rgba(255,255,255,0.85)"}}>5 credits</span></div>}
+          </button>
+          <button onClick={() => onBuild(practice, selected)} style={{width:"100%",padding:"13px 18px",background:"#fff",border:"1.5px solid #e5e7eb",borderRadius:12,fontFamily:"inherit",display:"flex",alignItems:"center",justifyContent:"space-between",cursor:"pointer"}}>
+            <span style={{fontSize:14,fontWeight:500,color:"#374151"}}>📋 Don't have intake forms? Build them here</span>
+            <div style={{display:"flex",alignItems:"center",gap:4,flexShrink:0,marginLeft:8}}><div style={{width:12,height:12,borderRadius:"50%",background:"linear-gradient(135deg,#FF1F8E,#FF6B00)"}}/><span style={{fontSize:11,color:"#9ca3af"}}>8 credits</span></div>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── UPLOAD SCREEN ─────────────────────────────────────────────────────────────
+function UploadScreen({ practice, caseType, onBack, onLaunch, credits }) {
+  const [files, setFiles] = useState([]);
+  const [dragging, setDragging] = useState(false);
+  const fileRef = useRef(null);
+  function addFiles(incoming) { setFiles(prev => [...prev, ...Array.from(incoming)]); }
+  return (
+    <div style={{display:"flex",flexDirection:"column",height:"100%",animation:"fadeIn 0.2s ease"}}>
+      <div style={{padding:"14px 16px",borderBottom:"1px solid #f3f4f6",display:"flex",alignItems:"center",gap:12,background:"#fff",flexShrink:0}}>
+        <button onClick={onBack} style={{background:"none",border:"none",fontSize:22,cursor:"pointer",color:"#6b7280",lineHeight:1,padding:"0 4px"}}>‹</button>
+        <div style={{flex:1}}>
+          <div style={{fontSize:15,fontWeight:700,color:"#111827"}}>Upload Intake</div>
+          <div style={{fontSize:11,color:"#9ca3af"}}>{practice.label} · {caseType}</div>
+        </div>
+        <CreditBadge credits={credits} onClick={() => {}}/>
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"20px 16px 28px"}}>
+        <p style={{fontSize:14,color:"#374151",lineHeight:1.65,marginBottom:20}}>Upload your client's completed intake form. The AI reads it, builds the case profile, and surfaces your next steps automatically.</p>
+        <div onDragOver={e=>{e.preventDefault();setDragging(true);}} onDragLeave={()=>setDragging(false)} onDrop={e=>{e.preventDefault();setDragging(false);addFiles(e.dataTransfer.files);}} onClick={()=>fileRef.current?.click()} style={{border:`2px dashed ${dragging?practice.color:"#e5e7eb"}`,borderRadius:14,padding:"32px 20px",textAlign:"center",background:dragging?practice.light:"#fafafa",cursor:"pointer",transition:"all 0.15s",marginBottom:16}}>
+          <div style={{fontSize:32,marginBottom:10}}>📤</div>
+          <div style={{fontSize:15,fontWeight:600,color:"#374151",marginBottom:6}}>Tap to upload or drag & drop</div>
+          <div style={{fontSize:13,color:"#9ca3af"}}>PDF, DOCX, JPG, PNG · Up to 25MB</div>
+          <input ref={fileRef} type="file" multiple accept=".pdf,.docx,.doc,.jpg,.jpeg,.png" style={{display:"none"}} onChange={e=>addFiles(e.target.files)}/>
+        </div>
+        {files.length > 0 && (
+          <div style={{marginBottom:20}}>
+            <p style={{fontSize:11,fontWeight:700,color:"#9ca3af",letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:10}}>Ready to Upload ({files.length})</p>
+            <div style={{display:"flex",flexDirection:"column",gap:8}}>
+              {files.map((f,i) => (
+                <div key={i} style={{display:"flex",alignItems:"center",gap:12,padding:"10px 14px",background:"#fff",border:"1px solid #f3f4f6",borderRadius:10}}>
+                  <div style={{width:32,height:32,borderRadius:8,background:"#eff6ff",display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,fontWeight:800,color:"#2563eb",flexShrink:0}}>{f.name.split(".").pop().toUpperCase()}</div>
+                  <div style={{flex:1,minWidth:0}}>
+                    <div style={{fontSize:13,fontWeight:500,color:"#111827",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{f.name}</div>
+                    <div style={{fontSize:11,color:"#9ca3af"}}>{(f.size/1024).toFixed(0)} KB</div>
+                  </div>
+                  <button onClick={()=>setFiles(prev=>prev.filter((_,j)=>j!==i))} style={{background:"none",border:"none",color:"#9ca3af",cursor:"pointer",fontSize:16,padding:4}}>✕</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        <div style={{display:"flex",alignItems:"center",gap:10,background:"#f9fafb",border:"1px solid #f3f4f6",borderRadius:10,padding:"11px 14px",marginBottom:16}}>
+          <div style={{width:22,height:22,borderRadius:"50%",background:"linear-gradient(135deg,#FF1F8E,#FF6B00)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,color:"#fff"}}>⬡</div>
+          <div><span style={{fontSize:13,fontWeight:600,color:"#111827"}}>5 credits </span><span style={{fontSize:13,color:"#6b7280"}}>will be used to build the case profile</span></div>
+        </div>
+        <button onClick={()=>files.length>0&&onLaunch()} disabled={files.length===0} style={{width:"100%",padding:"14px",background:files.length>0?`linear-gradient(135deg,${practice.color},#FF6B00)`:"#f3f4f6",border:"none",borderRadius:12,color:files.length>0?"#fff":"#9ca3af",fontSize:15,fontWeight:700,cursor:files.length>0?"pointer":"not-allowed",fontFamily:"inherit"}}>
+          {files.length>0?"Build Case Profile →":"Upload at least one file"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── BUILD INTAKE SCREEN ───────────────────────────────────────────────────────
+function BuildIntakeScreen({ practice, caseType, onBack, credits }) {
+  const name = practice ? `${practice.label}${caseType?` — ${caseType}`:""}` : "Your Practice Area";
+  return (
+    <div style={{display:"flex",flexDirection:"column",height:"100%",animation:"fadeIn 0.2s ease"}}>
+      <div style={{padding:"14px 16px",borderBottom:"1px solid #f3f4f6",display:"flex",alignItems:"center",gap:12,background:"#fff",flexShrink:0}}>
+        <button onClick={onBack} style={{background:"none",border:"none",fontSize:22,cursor:"pointer",color:"#6b7280",lineHeight:1,padding:"0 4px"}}>‹</button>
+        <div style={{flex:1}}>
+          <div style={{fontSize:15,fontWeight:700,color:"#111827"}}>Build Intake Forms</div>
+          <div style={{fontSize:11,color:"#9ca3af"}}>{name}</div>
+        </div>
+        <CreditBadge credits={credits} onClick={() => {}}/>
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"20px 16px 28px",display:"flex",flexDirection:"column",gap:16}}>
+        <div style={{background:"#fffbeb",border:"1.5px solid #fde68a",borderRadius:10,padding:"13px 15px"}}>
+          <p style={{fontSize:13.5,color:"#374151",lineHeight:1.6}}>The AI will generate a complete intake form tailored to <strong>{name}</strong> under Florida law — ready to send to clients via email, PDF, or your practice management system.</p>
+        </div>
+        <div>
+          <p style={{fontSize:11,fontWeight:700,color:"#9ca3af",letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:12}}>What You'll Get</p>
+          {[
+            {icon:"📝",title:"Complete intake questionnaire",sub:"All fields relevant to your case type under Florida law"},
+            {icon:"⚖️",title:"Florida-specific questions",sub:"Statutes, rules, and procedural requirements built in"},
+            {icon:"📤",title:"PDF + DOCX output",sub:"Ready to send or load into your practice management system"},
+            {icon:"🔄",title:"Editable & reusable",sub:"Customize once, use for every client of this type"},
+          ].map((item,i) => (
+            <div key={i} style={{display:"flex",gap:12,padding:"11px 0",borderBottom:i<3?"1px solid #f9fafb":"none"}}>
+              <div style={{fontSize:20,flexShrink:0,width:28,textAlign:"center"}}>{item.icon}</div>
+              <div>
+                <div style={{fontSize:13.5,fontWeight:600,color:"#111827"}}>{item.title}</div>
+                <div style={{fontSize:12,color:"#9ca3af",marginTop:2}}>{item.sub}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:10,background:"#f9fafb",border:"1px solid #f3f4f6",borderRadius:10,padding:"11px 14px"}}>
+          <div style={{width:22,height:22,borderRadius:"50%",background:"linear-gradient(135deg,#FF1F8E,#FF6B00)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,color:"#fff"}}>⬡</div>
+          <div><span style={{fontSize:13,fontWeight:600,color:"#111827"}}>8 credits </span><span style={{fontSize:13,color:"#6b7280"}}>will be used to build your intake form</span></div>
+        </div>
+        <button style={{width:"100%",padding:"14px",background:"linear-gradient(135deg,#111827,#374151)",border:"none",borderRadius:12,color:"#fff",fontSize:15,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>
+          Build My Intake Form — 8 Credits →
+        </button>
+        <button onClick={onBack} style={{background:"none",border:"none",color:"#9ca3af",fontSize:13,cursor:"pointer",fontFamily:"inherit",textAlign:"center",padding:"4px"}}>Go back</button>
+      </div>
+    </div>
+  );
+}
+
+// ── ROOT APP ──────────────────────────────────────────────────────────────────
+function App() {
+  const [screen, setScreen] = useState("home");
+  const [activePractice, setActivePractice] = useState(null);
+  const [activeCaseType, setActiveCaseType] = useState(null);
+  const [showStore, setShowStore] = useState(false);
+  const [credits, setCredits] = useState(247);
+
+  function selectPractice(p) { setActivePractice(p); setActiveCaseType(null); setScreen("practice"); }
+  function goUpload(practice, caseType) { setActivePractice(practice); setActiveCaseType(caseType); setScreen("upload"); }
+  function goBuild(practice, caseType) { setActivePractice(practice); setActiveCaseType(caseType); setScreen("build"); }
+
+  return (
+    <div style={{fontFamily:"'Inter','Segoe UI',sans-serif",background:"#f9fafb",height:"100vh",display:"flex",flexDirection:"column",maxWidth:480,margin:"0 auto",position:"relative"}}>
+      <div style={{background:"#fff",borderBottom:"1px solid #f3f4f6",padding:"13px 16px 11px",display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0}}>
+        <div style={{display:"flex",alignItems:"center",gap:9}}>
+          <div style={{width:28,height:28,borderRadius:7,background:"linear-gradient(135deg,#FF1F8E,#FF6B00)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:800,color:"#fff"}}>L</div>
+          <div>
+            <div style={{fontSize:14,fontWeight:800,color:"#111827",lineHeight:1.1}}>Legal Authority Lab</div>
+            <div style={{fontSize:10,color:"#9ca3af",letterSpacing:"0.04em"}}>Florida Legal AI Platform</div>
+          </div>
+        </div>
+        <CreditBadge credits={credits} onClick={() => setShowStore(true)}/>
+      </div>
+      <div style={{height:3,background:"linear-gradient(to right,#FF1F8E,#FF6B00,#C8D400,#00B5B8)",flexShrink:0}}/>
+      <div style={{flex:1,overflow:"hidden",display:"flex",flexDirection:"column",minHeight:0}}>
+        {screen==="home"     && <HomeScreen onSelect={selectPractice} onBuyCredits={()=>setShowStore(true)} credits={credits}/>}
+        {screen==="practice" && activePractice && <PracticeScreen practice={activePractice} onBack={()=>setScreen("home")} onUpload={goUpload} onBuild={goBuild} credits={credits}/>}
+        {screen==="upload"   && activePractice && <UploadScreen practice={activePractice} caseType={activeCaseType} onBack={()=>setScreen("practice")} onLaunch={()=>{setCredits(c=>c-5);setScreen("home");}} credits={credits}/>}
+        {screen==="build"    && <BuildIntakeScreen practice={activePractice} caseType={activeCaseType} onBack={()=>activePractice?setScreen("practice"):setScreen("home")} credits={credits}/>}
+      </div>
+      {showStore && <CreditStore onClose={()=>setShowStore(false)} currentCredits={credits}/>}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
