@@ -49,15 +49,15 @@ const CREDIT_COSTS = {
 };
 
 const PRACTICES = [
-  { id:"family",     label:"Family Law",       icon:"⚖️",  color:"#FF1F8E", light:"#fff0f6", border:"#fbcfe8", description:"Divorce, custody, support, modifications",
+  { id:"family",     mv:true, qdro:true, label:"Family Law",       icon:"⚖️",  color:"#FF1F8E", light:"#fff0f6", border:"#fbcfe8", description:"Divorce, custody, support, modifications",
     subtypes:["Dissolution of Marriage","Paternity","Timesharing / Parenting Plan","Child Support","Alimony / Spousal Support","Post-Decree Modification","Domestic Violence / Injunction","Prenuptial / Postnuptial Agreement","Adoption / Stepparent Adoption","Termination of Parental Rights","Relocation","Name Change"] },
-  { id:"probate",    label:"Probate",           icon:"📜",  color:"#7c3aed", light:"#f5f3ff", border:"#ddd6fe", description:"Estate administration, intestacy, creditor claims",
+  { id:"probate",    mv:true, label:"Probate",           icon:"📜",  color:"#7c3aed", light:"#f5f3ff", border:"#ddd6fe", description:"Estate administration, intestacy, creditor claims",
     subtypes:["Formal Administration","Summary Administration","Disposition Without Administration","Ancillary Administration","Intestate Estate","Will Contest / Caveat","Creditor Claims","Personal Representative Appointment","Guardianship (Adult)","Trust Administration"] },
-  { id:"estate",     label:"Estate Planning",   icon:"🏛️", color:"#0891b2", light:"#ecfeff", border:"#a5f3fc", description:"Wills, trusts, powers of attorney, directives",
+  { id:"estate",     mv:true, label:"Estate Planning",   icon:"🏛️", color:"#0891b2", light:"#ecfeff", border:"#a5f3fc", description:"Wills, trusts, powers of attorney, directives",
     subtypes:["Last Will & Testament","Revocable Living Trust","Irrevocable Trust","Durable Power of Attorney","Healthcare Surrogate Designation","Living Will / Advance Directive","Lady Bird Deed","Beneficiary Designations Review","Business Succession Planning","Medicaid / Asset Protection Planning"] },
-  { id:"realestate", label:"Real Estate",       icon:"🏠",  color:"#16a34a", light:"#f0fdf4", border:"#bbf7d0", description:"Closings, title, landlord-tenant, disputes",
+  { id:"realestate", mv:true, sobi:true, label:"Real Estate",       icon:"🏠",  color:"#16a34a", light:"#f0fdf4", border:"#bbf7d0", description:"Closings, title, landlord-tenant, disputes",
     subtypes:["Residential Purchase / Sale","Commercial Purchase / Sale","Title Examination / Quiet Title","Deed Drafting & Recording","Landlord-Tenant (Eviction)","Landlord-Tenant (Defense)","Mortgage / Foreclosure Defense","Easement / Boundary Dispute","HOA / Condo Association Dispute","1031 Exchange"] },
-  { id:"business",   label:"Business Law",      icon:"💼",  color:"#d97706", light:"#fffbeb", border:"#fde68a", description:"Formation, contracts, disputes, compliance",
+  { id:"business",   mv:true, label:"Business Law",      icon:"💼",  color:"#d97706", light:"#fffbeb", border:"#fde68a", description:"Formation, contracts, disputes, compliance",
     subtypes:["Business Formation (LLC / Corp / Partnership)","Operating Agreements & Bylaws","Contract Drafting & Review","Business Purchase / Sale","Non-Compete / NDA","Employment Agreements","Business Dispute / Litigation","Dissolution of Business Entity","Franchise Agreement Review","IP (Basic)"] },
   { id:"civil",      label:"Civil Litigation",  icon:"🏛",  color:"#475569", light:"#f8fafc", border:"#e2e8f0", description:"Disputes, damages, appeals, enforcement",
     subtypes:["Breach of Contract","Personal Injury","Fraud / Misrepresentation","Collections / Debt","Injunctive Relief","Defamation / Libel","Civil Appeals","Enforcement of Judgment","Small Claims"] },
@@ -170,6 +170,18 @@ function HomeScreen({ onSelect, onBuyCredits, credits }) {
         </div>
       </a>
 
+      {/* Master Valuator */}
+      <a href="https://fmlgpa.github.io/master-valuator/" target="_blank" rel="noreferrer" style={{textDecoration:"none",display:"block"}}>
+        <div style={{background:"#051a1a",border:"1.5px solid #00B5B844",borderRadius:14,padding:"15px 18px",display:"flex",alignItems:"center",gap:14}}>
+          <div style={{width:42,height:42,borderRadius:11,background:"linear-gradient(135deg,#00B5B8,#007a7c)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,flexShrink:0}}>⚖️</div>
+          <div style={{flex:1}}>
+            <div style={{fontSize:14,fontWeight:700,color:"#F7F5F0",marginBottom:2}}>Master Valuator</div>
+            <div style={{fontSize:11.5,color:"#00B5B8",lineHeight:1.4}}>Court-ready valuations · Flat fee · 2-hr urgent response</div>
+          </div>
+          <span style={{fontSize:20,color:"#333",flexShrink:0}}>›</span>
+        </div>
+      </a>
+
       <div>
         <p style={{fontSize:11,fontWeight:700,color:"#9ca3af",letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:12}}>Practice Areas — Florida</p>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
@@ -213,6 +225,96 @@ function HomeScreen({ onSelect, onBuyCredits, credits }) {
 }
 
 // ── PRACTICE SCREEN ───────────────────────────────────────────────────────────
+function RetirementEstimator(){
+  const [bal, setBal] = React.useState("");
+  const [dateJoined, setDateJoined] = React.useState("");
+  const [dateMarried, setDateMarried] = React.useState("");
+  const [dateSeparated, setDateSeparated] = React.useState("");
+  const [result, setResult] = React.useState(null);
+
+  function calculate(){
+    const balance = parseFloat(bal);
+    const joined = new Date(dateJoined);
+    const married = new Date(dateMarried);
+    const separated = new Date(dateSeparated);
+    if(isNaN(balance)||isNaN(joined)||isNaN(married)||isNaN(separated)) return;
+    const totalMonths = (separated - joined) / (1000*60*60*24*30.44);
+    const maritalMonths = (separated - married) / (1000*60*60*24*30.44);
+    const coverture = Math.min(Math.max(maritalMonths / totalMonths, 0), 1);
+    const maritalPortion = balance * coverture;
+    const eachSpouse = maritalPortion / 2;
+    setResult({ coverture:(coverture*100).toFixed(1), marital:maritalPortion.toFixed(2), each:eachSpouse.toFixed(2), totalMonths:Math.round(totalMonths), maritalMonths:Math.round(maritalMonths) });
+  }
+
+  const inputStyle = {width:"100%",background:"#f9fafb",border:"1px solid #e5e7eb",borderRadius:8,padding:"9px 13px",fontSize:14,color:"#111827",outline:"none",fontFamily:"inherit"};
+  const labelStyle = {fontSize:11,fontWeight:600,color:"#6b7280",textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:4,display:"block"};
+
+  return(
+    <div style={{background:"#fff",border:"1.5px solid #e5e7eb",borderRadius:14,padding:"16px",marginBottom:16}}>
+      <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:14}}>
+        <div style={{width:36,height:36,borderRadius:9,background:"linear-gradient(135deg,#FF1F8E,#FF6B00)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:17,flexShrink:0}}>📊</div>
+        <div>
+          <div style={{fontSize:14,fontWeight:700,color:"#111827"}}>Retirement Account Estimator</div>
+          <div style={{fontSize:11,color:"#9ca3af"}}>Coverture formula · Marital portion estimate</div>
+        </div>
+      </div>
+
+      <div style={{display:"flex",flexDirection:"column",gap:10,marginBottom:12}}>
+        <div>
+          <label style={labelStyle}>Current Account Balance ($)</label>
+          <input style={inputStyle} type="number" placeholder="e.g. 250000" value={bal} onChange={e=>setBal(e.target.value)}/>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+          <div>
+            <label style={labelStyle}>Date Joined Plan</label>
+            <input style={inputStyle} type="date" value={dateJoined} onChange={e=>setDateJoined(e.target.value)}/>
+          </div>
+          <div>
+            <label style={labelStyle}>Date of Marriage</label>
+            <input style={inputStyle} type="date" value={dateMarried} onChange={e=>setDateMarried(e.target.value)}/>
+          </div>
+        </div>
+        <div>
+          <label style={labelStyle}>Date of Separation / Valuation Date</label>
+          <input style={inputStyle} type="date" value={dateSeparated} onChange={e=>setDateSeparated(e.target.value)}/>
+        </div>
+      </div>
+
+      <button onClick={calculate} style={{width:"100%",padding:"11px",background:"linear-gradient(135deg,#FF1F8E,#FF6B00)",border:"none",borderRadius:10,color:"#fff",fontSize:14,fontWeight:700,cursor:"pointer",marginBottom:result?12:0}}>
+        Calculate Marital Portion
+      </button>
+
+      {result && (
+        <div style={{background:"#f9fafb",borderRadius:10,padding:"14px",border:"1px solid #f3f4f6",animation:"fadeIn 0.3s ease"}}>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:12}}>
+            {[
+              {label:"Coverture %",val:`${result.coverture}%`,color:"#FF1F8E"},
+              {label:"Marital Portion",val:`$${parseFloat(result.marital).toLocaleString()}`,color:"#FF6B00"},
+              {label:"Each Spouse (50/50)",val:`$${parseFloat(result.each).toLocaleString()}`,color:"#16a34a"},
+              {label:"Marital Months",val:result.maritalMonths,color:"#0891b2"},
+            ].map((r,i)=>(
+              <div key={i} style={{background:"#fff",borderRadius:8,padding:"10px 12px",border:"1px solid #f3f4f6",textAlign:"center"}}>
+                <div style={{fontSize:10,color:"#9ca3af",textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:3}}>{r.label}</div>
+                <div style={{fontSize:16,fontWeight:800,color:r.color}}>{r.val}</div>
+              </div>
+            ))}
+          </div>
+          <div style={{background:"#fffbeb",border:"1px solid #fde68a",borderRadius:8,padding:"10px 12px",marginBottom:10}}>
+            <div style={{fontSize:11.5,color:"#92400e",lineHeight:1.55}}>⚠️ Estimate only — based on time-rule coverture formula. Does not account for contributions, gains, or loans during marriage. Attorney review required before use in pleadings or mediation.</div>
+          </div>
+          <a href="https://fmlgpa.github.io/master-valuator/" target="_blank" rel="noreferrer" style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"11px 14px",background:"#051a1a",border:"1.5px solid #00B5B844",borderRadius:10,textDecoration:"none"}}>
+            <div>
+              <div style={{fontSize:13,fontWeight:700,color:"#F7F5F0"}}>Need a full QDRO analysis?</div>
+              <div style={{fontSize:11,color:"#00B5B8"}}>Master Valuator QDRO Specialist Referral Network →</div>
+            </div>
+            <span style={{fontSize:16,color:"#333"}}>›</span>
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PracticeScreen({ practice, onBack, onUpload, onBuild, credits }) {
   const [selected, setSelected] = useState(null);
   return (
@@ -230,6 +332,35 @@ function PracticeScreen({ practice, onBack, onUpload, onBuild, credits }) {
         <div style={{background:practice.light,border:`1px solid ${practice.border}`,borderRadius:10,padding:"12px 14px",marginBottom:18}}>
           <p style={{fontSize:13.5,color:"#374151",lineHeight:1.6}}>Refine the case type below. The AI loads the right workflow, checklists, and document templates for your selection.</p>
         </div>
+        {/* Master Valuator Banner */}
+        {practice.mv && (
+          <a href="https://fmlgpa.github.io/master-valuator/" target="_blank" rel="noreferrer" style={{textDecoration:"none",display:"block",marginBottom:10}}>
+            <div style={{background:"#051a1a",border:"1.5px solid #00B5B855",borderRadius:12,padding:"12px 15px",display:"flex",alignItems:"center",gap:12}}>
+              <div style={{width:36,height:36,borderRadius:9,background:"linear-gradient(135deg,#00B5B8,#007a7c)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:17,flexShrink:0}}>⚖️</div>
+              <div style={{flex:1}}>
+                <div style={{fontSize:13,fontWeight:700,color:"#F7F5F0",marginBottom:1}}>Need a valuation for this matter?</div>
+                <div style={{fontSize:11,color:"#00B5B8"}}>Master Valuator · Flat fee · Court-ready · 2-hr urgent →</div>
+              </div>
+            </div>
+          </a>
+        )}
+
+        {/* Sobi Title Banner — Real Estate only */}
+        {practice.sobi && (
+          <a href="https://www.sobititle.com/" target="_blank" rel="noreferrer" style={{textDecoration:"none",display:"block",marginBottom:10}}>
+            <div style={{background:"#0a1a0a",border:"1.5px solid #16a34a55",borderRadius:12,padding:"12px 15px",display:"flex",alignItems:"center",gap:12}}>
+              <div style={{width:36,height:36,borderRadius:9,background:"linear-gradient(135deg,#16a34a,#0f7a32)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:17,flexShrink:0}}>🏡</div>
+              <div style={{flex:1}}>
+                <div style={{fontSize:13,fontWeight:700,color:"#F7F5F0",marginBottom:1}}>Need title services?</div>
+                <div style={{fontSize:11,color:"#4ade80"}}>Sobi Title · Florida closings, title examination, settlement →</div>
+              </div>
+            </div>
+          </a>
+        )}
+
+        {/* QDRO + Retirement Estimator — Family Law only */}
+        {practice.qdro && <RetirementEstimator/>}
+
         <p style={{fontSize:11,fontWeight:700,color:"#9ca3af",letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:10}}>Case Type</p>
         <div style={{display:"flex",flexDirection:"column",gap:7,marginBottom:22}}>
           {practice.subtypes.map(sub => (
